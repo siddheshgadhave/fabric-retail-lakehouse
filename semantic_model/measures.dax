@@ -1,0 +1,120 @@
+// =====================================================================================
+// DAX measures for the Direct Lake semantic model built on the Gold tables.
+//
+// Model setup (see docs/setup_guide.md):
+//   fact_sales[date_key]      -> dim_date[date_key]       (many-to-one, single direction)
+//   fact_sales[customer_sk]   -> dim_customer[customer_sk]
+//   fact_sales[product_sk]    -> dim_product[product_sk]
+//   fact_sales[store_sk]      -> dim_store[store_sk]
+//   Mark dim_date[date] as the date table. Hide surrogate keys. Add a "Measures" table.
+//
+// Note: fact_sales includes cancelled lines (is_cancelled = TRUE). Every sales measure
+// below goes through [Valid Lines] so cancelled orders never inflate revenue.
+// =====================================================================================
+
+// ---------- Base ----------
+Valid Lines =
+CALCULATE ( COUNTROWS ( fact_sales ), fact_sales[is_cancelled] = FALSE () )
+
+Gross Sales =
+CALCULATE ( SUM ( fact_sales[gross_amount] ), fact_sales[is_cancelled] = FALSE () )
+
+Discounts =
+CALCULATE ( SUM ( fact_sales[discount_amount] ), fact_sales[is_cancelled] = FALSE () )
+
+Net Sales =
+CALCULATE ( SUM ( fact_sales[net_amount] ), fact_sales[is_cancelled] = FALSE () )
+
+Gross Margin =
+CALCULATE ( SUM ( fact_sales[gross_margin] ), fact_sales[is_cancelled] = FALSE () )
+
+Units =
+CALCULATE ( SUM ( fact_sales[quantity] ), fact_sales[is_cancelled] = FALSE () )
+
+Orders =
+CALCULATE ( DISTINCTCOUNT ( fact_sales[order_id] ), fact_sales[is_cancelled] = FALSE () )
+
+Customers =
+CALCULATE ( DISTINCTCOUNT ( fact_sales[customer_id] ), fact_sales[is_cancelled] = FALSE () )
+
+// ---------- Ratios ----------
+Margin % = DIVIDE ( [Gross Margin], [Net Sales] )
+
+Discount % = DIVIDE ( [Discounts], [Gross Sales] )
+
+Avg Order Value = DIVIDE ( [Net Sales], [Orders] )
+
+Units per Order = DIVIDE ( [Units], [Orders] )
+
+Return Rate % =
+DIVIDE (
+    CALCULATE ( COUNTROWS ( fact_sales ), fact_sales[is_returned] = TRUE (), fact_sales[is_cancelled] = FALSE () ),
+    [Valid Lines]
+)
+
+// ---------- Time intelligence (requires a marked date table) ----------
+Net Sales LY =
+CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+
+Net Sales YoY % = DIVIDE ( [Net Sales] - [Net Sales LY], [Net Sales LY] )
+
+Net Sales MTD = CALCULATE ( [Net Sales], DATESMTD ( dim_date[date] ) )
+
+Net Sales YTD = CALCULATE ( [Net Sales], DATESYTD ( dim_date[date] ) )
+
+// Indian fiscal year to date (April -> March): year-end date 31 March
+Net Sales FYTD = CALCULATE ( [Net Sales], DATESYTD ( dim_date[date], "3-31" ) )
+
+Net Sales Rolling 7D =
+VAR _last = MAX ( dim_date[date] )
+RETURN
+    CALCULATE ( [Net Sales], DATESINPERIOD ( dim_date[date], _last, -7, DAY ) )
+
+Net Sales Rolling 7D Avg = DIVIDE ( [Net Sales Rolling 7D], 7 )
+
+// ---------- Ranking / share ----------
+Category Share % =
+DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], ALL ( dim_product[category] ) ) )
+
+Product Rank =
+RANKX ( ALL ( dim_product[product_name] ), [Net Sales], , DESC, DENSE )
+
+Top 10 Product Sales =
+CALCULATE ( [Net Sales], FILTER ( ALL ( dim_product[product_name] ), [Product Rank] <= 10 ) )
+
+// ---------- Customer metrics ----------
+New Customers =
+VAR _start = MIN ( dim_date[date] )
+VAR _end = MAX ( dim_date[date] )
+RETURN
+    COUNTROWS (
+        FILTER (
+            VALUES ( fact_sales[customer_id] ),
+            VAR _firstPurchase =
+                CALCULATE ( MIN ( fact_sales[order_date] ), REMOVEFILTERS ( dim_date ) )
+            RETURN
+                NOT ISBLANK ( _firstPurchase )
+                    && _firstPurchase >= _start
+                    && _firstPurchase <= _end
+        )
+    )
+
+Repeat Customer % =
+VAR _byCust = ADDCOLUMNS ( VALUES ( fact_sales[customer_id] ), "@orders", [Orders] )
+RETURN
+    DIVIDE ( COUNTROWS ( FILTER ( _byCust, [@orders] > 1 ) ), COUNTROWS ( _byCust ) )
+
+// ---------- Dynamic formatting helper ----------
+Net Sales (formatted) =
+VAR _v = [Net Sales]
+RETURN
+    SWITCH (
+        TRUE (),
+        _v >= 1000000, FORMAT ( _v / 1000000, "#,0.00" ) & "M",
+        _v >= 1000,    FORMAT ( _v / 1000,    "#,0.0"  ) & "K",
+        FORMAT ( _v, "#,0" )
+    )
+
+// ---------- Row-level security example (create a role on dim_store) ----------
+// Filter expression for role "Regional Manager" on dim_store:
+//   dim_store[region] = LOOKUPVALUE ( RegionMap[region], RegionMap[user_email], USERPRINCIPALNAME () )

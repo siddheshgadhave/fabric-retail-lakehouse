@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "description": "Config-driven data-quality rules. 'entities' rules are SQL predicates that must be TRUE for a row to pass; 'error' rows are quarantined in Silver, 'warn' rows are kept and flagged. 'checks' are table-level queries returning one number that must satisfy the operator/threshold.",
+  "entities": {
+    "orders": [
+      {"name": "order_id_not_null",   "expr": "order_id IS NOT NULL",                                   "severity": "error", "dimension": "completeness"},
+      {"name": "customer_id_not_null","expr": "customer_id IS NOT NULL",                                "severity": "error", "dimension": "completeness"},
+      {"name": "order_ts_parseable",  "expr": "order_ts IS NOT NULL",                                   "severity": "error", "dimension": "validity"},
+      {"name": "order_ts_not_future", "expr": "order_ts <= current_timestamp()",                        "severity": "error", "dimension": "validity"},
+      {"name": "status_valid",        "expr": "status IN ('COMPLETED','CANCELLED','RETURNED')",         "severity": "error", "dimension": "validity"},
+      {"name": "channel_known",       "expr": "channel IS NOT NULL",                                    "severity": "warn",  "dimension": "validity"},
+      {"name": "payment_known",       "expr": "payment_method IS NOT NULL",                             "severity": "warn",  "dimension": "completeness"}
+    ],
+    "order_items": [
+      {"name": "order_item_id_not_null", "expr": "order_item_id IS NOT NULL",        "severity": "error", "dimension": "completeness"},
+      {"name": "order_id_not_null",      "expr": "order_id IS NOT NULL",             "severity": "error", "dimension": "completeness"},
+      {"name": "product_id_not_null",    "expr": "product_id IS NOT NULL",           "severity": "error", "dimension": "completeness"},
+      {"name": "quantity_positive",      "expr": "quantity > 0",                     "severity": "error", "dimension": "validity"},
+      {"name": "unit_price_positive",    "expr": "unit_price > 0",                   "severity": "error", "dimension": "validity"},
+      {"name": "discount_in_range",      "expr": "discount_pct BETWEEN 0 AND 100",   "severity": "error", "dimension": "validity"}
+    ],
+    "customers": [
+      {"name": "customer_id_not_null", "expr": "customer_id IS NOT NULL",                          "severity": "error", "dimension": "completeness"},
+      {"name": "email_format",         "expr": "email RLIKE '^[^@ ]+@[^@ ]+[.][^@ ]+$'",           "severity": "warn",  "dimension": "validity"},
+      {"name": "segment_known",        "expr": "segment IN ('Bronze','Silver','Gold','Platinum')", "severity": "warn",  "dimension": "validity"}
+    ],
+    "products": [
+      {"name": "product_id_not_null", "expr": "product_id IS NOT NULL", "severity": "error", "dimension": "completeness"},
+      {"name": "list_price_positive", "expr": "list_price > 0",         "severity": "error", "dimension": "validity"},
+      {"name": "cost_below_price",    "expr": "unit_cost <= list_price","severity": "warn",  "dimension": "consistency"}
+    ],
+    "stores": [
+      {"name": "store_id_not_null", "expr": "store_id IS NOT NULL", "severity": "error", "dimension": "completeness"}
+    ]
+  },
+  "checks": [
+    {
+      "name": "silver_orders_unique_key",
+      "sql": "SELECT COUNT(*) - COUNT(DISTINCT order_id) FROM silver.orders",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "silver_order_items_unique_key",
+      "sql": "SELECT COUNT(*) - COUNT(DISTINCT order_item_id) FROM silver.order_items",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "scd2_single_current_row_per_customer",
+      "sql": "SELECT COUNT(*) FROM (SELECT customer_id FROM silver.customers_scd2 WHERE is_current GROUP BY customer_id HAVING COUNT(*) > 1) x",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "bronze_to_silver_orders_reconciliation",
+      "sql": "SELECT (SELECT COUNT(DISTINCT order_id) FROM bronze.orders) - (SELECT COUNT(DISTINCT order_id) FROM (SELECT order_id FROM silver.orders UNION SELECT order_id FROM silver.quarantine_orders) u)",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "gold_fact_unique_grain",
+      "sql": "SELECT COUNT(*) - COUNT(DISTINCT order_item_id) FROM gold.fact_sales",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "gold_fact_orphan_customers",
+      "sql": "SELECT COUNT(*) FROM gold.fact_sales WHERE customer_sk = -1",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "gold_fact_orphan_products",
+      "sql": "SELECT COUNT(*) FROM gold.fact_sales WHERE product_sk = -1",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    },
+    {
+      "name": "gold_fact_orphan_stores",
+      "sql": "SELECT COUNT(*) FROM gold.fact_sales WHERE store_sk = -1",
+      "operator": "<=", "threshold": 0, "severity": "warn"
+    },
+    {
+      "name": "gold_net_sales_reconciles_to_silver",
+      "sql": "SELECT ABS((SELECT COALESCE(SUM(net_amount),0) FROM gold.fact_sales) - (SELECT COALESCE(SUM(ROUND(CAST(i.quantity * i.unit_price AS DECIMAL(14,2)) - ROUND(CAST(i.quantity * i.unit_price AS DECIMAL(14,2)) * i.discount_pct / 100, 2), 2)),0) FROM silver.order_items i JOIN silver.orders o ON o.order_id = i.order_id))",
+      "operator": "<=", "threshold": 1.0, "severity": "error"
+    },
+    {
+      "name": "gold_no_negative_net_amount",
+      "sql": "SELECT COUNT(*) FROM gold.fact_sales WHERE net_amount < 0",
+      "operator": "<=", "threshold": 0, "severity": "error"
+    }
+  ]
+}

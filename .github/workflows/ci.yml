@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Generated notebooks are in sync with sources
+        run: python tools/py_to_ipynb.py --check
+      - name: Run tests
+        run: pytest -q
+      - name: Smoke-run the data generator
+        run: python data_generator/generate_data.py --out /tmp/sample --days 5 --orders-per-day 200
