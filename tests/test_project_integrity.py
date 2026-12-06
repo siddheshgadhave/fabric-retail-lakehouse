@@ -88,4 +88,4 @@ def test_committed_ipynb_files_are_up_to_date():
         expected = json.dumps(py_to_ipynb.convert(py), indent=1, ensure_ascii=False) + "\n"
         target = ROOT / "notebooks" / "ipynb" / f"{py.stem}.ipynb"
         assert target.exists(), f"{target.name} missing — run python tools/py_to_ipynb.py"
-        assert target.read_text() == expected, f"{target.name} is stale — run python tools/py_to_ipynb.py"
+        assert target.read_text(encoding="utf-8") == expected, f"{target.name} is stale — run python tools/py_to_ipynb.py"
