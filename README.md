@@ -100,17 +100,38 @@ and a check that the committed `.ipynb` files match their sources. GitHub Action
 - [ ] Real-time branch: Eventstream → Eventhouse (KQL) → Data Activator alerts
 - [ ] Deployment pipeline (Dev → Test → Prod) with parameterised lakehouse bindings
 
-## Screenshots
+## Power BI Dashboard Screenshots
 
-### Data Quality & Defects
-![Data Quality Defects](docs/img/data_quality_defects.png)
+The following visuals replicate the **Direct Lake semantic model** dashboards built on the Gold layer. The model uses `dim_date`, `dim_customer` (SCD2), `dim_product`, `dim_store`, and `fact_sales` with DAX measures for time intelligence, RFM segmentation, and row-level security.
 
-### Sales Analytics
-| Category Sales | Daily Trend |
+### Executive KPIs & Monthly Trend
+| KPI Cards | Monthly Sales Trend (with MoM Growth) |
 |---|---|
-| ![Sales by Category](docs/img/sales_by_category.png) | ![Daily Sales Trend](docs/img/daily_sales_trend.png) |
+| ![KPI Cards](docs/img/kpi_cards.png) | ![Monthly Sales Trend](docs/img/monthly_sales_trend.png) |
 
-### Order & Customer Insights
-| Order Status | Channel Distribution | Customer Segments |
+### Category & Regional Analysis
+| Sales by Category | Sales by Region |
+|---|---|
+| ![Category Sales](docs/img/category_sales_horizontal.png) | ![Region Sales](docs/img/region_sales_donut.png) |
+
+### Customer Intelligence
+| RFM Segments | Cohort Retention Heatmap |
+|---|---|
+| ![RFM Segments](docs/img/rfm_segments.png) | ![Cohort Retention](docs/img/cohort_retention.png) |
+
+### Data Quality & Pipeline Monitoring
+![Data Quality Dashboard](docs/img/data_quality_dashboard.png)
+
+*Dashboard includes: DQ rule pass/fail summary, injected defect breakdown, quarantine rows by entity, and pipeline stage status*
+
+### Additional Visuals
+| Order Status | Channel Distribution | Customer Segments (Pie) |
 |---|---|---|
 | ![Order Status](docs/img/order_status_dist.png) | ![Channel Distribution](docs/img/channel_dist.png) | ![Customer Segments](docs/img/customer_segments.png) |
+
+| Data Quality Defects | Daily Sales Trend | Sales by Category (Bar) |
+|---|---|---|
+| ![Data Quality Defects](docs/img/data_quality_defects.png) | ![Daily Sales Trend](docs/img/daily_sales_trend.png) | ![Sales by Category](docs/img/sales_by_category.png) |
+
+## License
+MIT — see [LICENSE](LICENSE).
