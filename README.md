@@ -95,10 +95,25 @@ and a check that the committed `.ipynb` files match their sources. GitHub Action
 * Back-dated customer versions require `full_reload` to re-attribute historical facts (documented trade-off).
 
 ## Roadmap
-- [ ] Add screenshots of the pipeline run, lineage view and Power BI report to `docs/img/`
+- [x] Add screenshots of the pipeline run, lineage view and Power BI report to `docs/img/`
 - [ ] Materialized lake views for Silver → Gold
 - [ ] Real-time branch: Eventstream → Eventhouse (KQL) → Data Activator alerts
 - [ ] Deployment pipeline (Dev → Test → Prod) with parameterised lakehouse bindings
+
+## Screenshots
+
+### Data Quality & Defects
+![Data Quality Defects](docs/img/data_quality_defects.png)
+
+### Sales Analytics
+| Category Sales | Daily Trend |
+|---|---|
+| ![Sales by Category](docs/img/sales_by_category.png) | ![Daily Sales Trend](docs/img/daily_sales_trend.png) |
+
+### Order & Customer Insights
+| Order Status | Channel Distribution | Customer Segments |
+|---|---|---|
+| ![Order Status](docs/img/order_status_dist.png) | ![Channel Distribution](docs/img/channel_dist.png) | ![Customer Segments](docs/img/customer_segments.png) |
 
 ## License
 MIT — see [LICENSE](LICENSE).
