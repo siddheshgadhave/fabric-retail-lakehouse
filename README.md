@@ -114,6 +114,3 @@ and a check that the committed `.ipynb` files match their sources. GitHub Action
 | Order Status | Channel Distribution | Customer Segments |
 |---|---|---|
 | ![Order Status](docs/img/order_status_dist.png) | ![Channel Distribution](docs/img/channel_dist.png) | ![Customer Segments](docs/img/customer_segments.png) |
-
-## License
-MIT — see [LICENSE](LICENSE).
